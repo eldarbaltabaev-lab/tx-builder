@@ -53,6 +53,12 @@ input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);out
 #out p{margin:0 0 8px;white-space:pre-wrap}
 #out ul,#out ol{margin:0 0 8px;padding-left:22px}
 #out .empty{color:var(--mute);font-family:"IBM Plex Sans",system-ui,sans-serif}
+.imp{font:500 14px "IBM Plex Sans",system-ui,sans-serif;border:1px solid var(--acc);color:var(--acc);background:var(--card);border-radius:18px;padding:6px 14px;cursor:pointer}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:15;display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 16px) 12px 16px;overflow:auto}
+.ov[hidden]{display:none}
+.dlg{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;width:100%;max-width:640px}
+.dlg textarea{min-height:260px;font-size:14px}
+.dlg .msg{margin:8px 0 0;font-size:13px;color:var(--bad,#c62828)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:18px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
 .toast.on{opacity:1}
 @media(max-width:819px){
@@ -65,7 +71,7 @@ main{grid-template-columns:1fr;padding:12px}.tabs{display:flex}
 </head>
 <body data-tab="edit">
 <header>
-<div class="top"><h1>ТЗ за 10 минут</h1><div class="prog"><span id="pt">0%</span><div class="bar"><i id="pb"></i></div></div></div>
+<div class="top"><h1>ТЗ за 10 минут</h1><button class="imp" id="im">Вставить ТЗ</button><div class="prog"><span id="pt">0%</span><div class="bar"><i id="pb"></i></div></div></div>
 <div class="seg" id="seg" role="group" aria-label="Тип проекта"></div>
 <div class="tabs"><button data-tab="edit" aria-pressed="true">Заполнить</button><button data-tab="doc" aria-pressed="false">Документ</button></div>
 </header>
@@ -75,6 +81,7 @@ main{grid-template-columns:1fr;padding:12px}.tabs{display:flex}
 <div class="acts"><button class="main" id="cp">Копировать</button><button id="pr">Печать / PDF</button><button id="rs">Очистить</button></div>
 <div id="out"></div></div></section>
 </main>
+<div class="ov" id="ov" hidden><div class="dlg" role="dialog" aria-label="Вставить ТЗ"><h2 style="margin:0 0 4px;font-size:16px">Вставить готовое ТЗ</h2><p style="margin:0 0 8px;font-size:13px;color:var(--mute)">Вставьте текст ТЗ в формате Markdown (как выдаёт кнопка «Копировать») или откройте файл .md. Текущее содержимое будет заменено.</p><textarea id="imt" placeholder="# Техническое задание: ..."></textarea><p class="msg" id="imm"></p><div class="acts" style="border:0;margin:8px 0 0;padding:0"><button class="main" id="imgo">Загрузить</button><button id="imfb">Открыть файл…</button><button id="imx">Отмена</button><input type="file" id="imf" accept=".md,.txt,text/markdown,text/plain" hidden></div></div></div>
 <div class="toast" id="toast"></div>
 <script>
 const TPL={site:'Сайт',app:'Мобильное приложение',bot:'Телеграм-бот',other:'Другое'};
@@ -90,7 +97,8 @@ const SEC=[
 {k:'budget',t:'Бюджет',ty:'line',ph:'Например: до 500 000 ₽'},
 {k:'deadline',t:'Общий срок',ty:'line',ph:'Например: запуск до 1 марта'},
 {k:'accept',t:'Критерии приёмки',ty:'list',h:'По чему поймём, что работа сделана.'},
-{k:'risks',t:'Ограничения и риски',ty:'list'}
+{k:'risks',t:'Ограничения и риски',ty:'list'},
+{k:'extra',t:'Дополнительные разделы',ty:'area',h:'Всё, что не вошло в форму (например, «Открытые вопросы»). Сохраняется как есть, вместе с заголовками «## ...».',ph:'## 10. Открытые вопросы'}
 ];
 const COM={nonfunc:['Загрузка страницы до 2 секунд','Передача данных только по HTTPS','Резервное копирование ежедневно'],
 stages:['Анализ и прототип','Дизайн','Разработка','Тестирование','Запуск и поддержка'],
@@ -127,12 +135,13 @@ o.push('# Техническое задание'+(S.v.name?': '+S.v.name:''));
 o.push('Тип проекта: '+TPL[S.tpl]);
 const T=s=>{n++;o.push('## '+n+'. '+s.t)};
 SEC.forEach(s=>{
-if(s.k==='name')return;
+if(s.k==='name'||s.k==='extra')return;
 if(s.ty==='list'){const a=S.l[s.k].filter(x=>x.t.trim());if(!a.length)return;T(s);
 if(s.k==='stages')a.forEach((x,i)=>o.push((i+1)+'. '+x.t+(x.d?' — '+x.d:'')));
 else if(s.pri){['M','S','C'].forEach(p=>a.filter(x=>x.p===p).forEach(x=>o.push('- '+x.t+' *('+PF[p]+')*')))}
 else a.forEach(x=>o.push('- '+x.t))}
 else{const v=(S.v[s.k]||'').trim();if(!v)return;T(s);o.push(v)}});
+const ex=(S.v.extra||'').trim();if(ex)o.push(ex);
 return o.join('\n\n').replace(/\n\n(- |\d+\. )/g,'\n$1').replace(/(\n\d+\. [^\n]*)\n\n(\d+\. )/g,'$1\n$2');
 }
 function html(t){
@@ -182,6 +191,54 @@ else if(b.id==='pr'){try{print()}catch(_){toast('Печать недоступн
 else if(b.id==='rs'){if(!rt){rt=1;b.textContent='Точно очистить?';setTimeout(()=>{rt=0;b.textContent='Очистить'},3000)}
 else{S={tpl:S.tpl,v:{},l:{func:[],nonfunc:[],stages:[],accept:[],risks:[]}};rt=0;b.textContent='Очистить';E();P();toast('Очищено')}}
 });
+/*PARSE*/
+function parseTZ(text){
+const L=text.replace(/\r\n?/g,'\n').trim().split('\n');
+const KEY=[[/нефункц/,'nonfunc'],[/функц/,'func'],[/аудитор/,'audience'],[/цел/,'goal'],[/контекст|проблем/,'context'],[/технолог|интеграц/,'tech'],[/этап/,'stages'],[/бюджет/,'budget'],[/срок/,'deadline'],[/приемк/,'accept'],[/риск|ограничен/,'risks']];
+const PM={обязательно:'M',желательно:'S',позже:'C'};
+const R={ok:false,tpl:null,v:{},l:{func:[],nonfunc:[],stages:[],accept:[],risks:[]},n:0,ex:[]};
+function items(b,pri,dur){
+const out=[];
+for(const raw of b.split('\n')){const ln=raw.trim();if(!ln)continue;
+const m=ln.match(/^(?:[-*•]|\d+[.)])\s+(.*)$/);
+if(m||!out.length)out.push({t:(m?m[1]:ln).trim(),p:'M',d:''});else out[out.length-1].t+=' '+ln}
+out.forEach(it=>{
+if(pri){const pm=it.t.match(/\s*\*?\((обязательно|желательно|позже)\)\*?\s*$/i);if(pm){it.p=PM[pm[1].toLowerCase()];it.t=it.t.slice(0,pm.index).trim()}}
+if(dur){const k=it.t.lastIndexOf(' — ');if(k>0){it.d=it.t.slice(k+3).trim();it.t=it.t.slice(0,k).trim()}}});
+return out}
+const secs=[];let cur=null;
+for(const ln of L){
+let m=ln.match(/^##\s+(.+)/);
+if(m){cur={h:m[1].trim(),b:[]};secs.push(cur);continue}
+if(!cur){
+m=ln.match(/^#\s+(.+)/);
+if(m){const nm=m[1].replace(/^техническое задание\s*[:—–-]?\s*/i,'').trim();if(nm){R.v.name=nm;R.n++}continue}
+m=ln.match(/^Тип проекта:\s*(.+)/i);if(m)R.tpl=m[1].trim();
+continue}
+cur.b.push(ln)}
+const used=new Set();
+for(const s of secs){
+const b=s.b.join('\n').trim(),h=s.h.replace(/^\d+[.)]\s*/,'').toLowerCase().replace(/ё/g,'е');
+const k=(KEY.find(([re])=>re.test(h))||[])[1];
+if(!k||used.has(k)){R.ex.push('## '+s.h+(b?'\n'+b:''));continue}
+used.add(k);R.n++;
+if(k in R.l)R.l[k]=items(b,k==='func',k==='stages');
+else R.v[k]=(k==='budget'||k==='deadline')?b.replace(/\s+/g,' '):b}
+R.v.extra=R.ex.join('\n\n');R.ok=R.n>0;
+if(!R.ok)R.msg='Не найдено ни одного раздела. Ожидаются заголовки вида «## 1. Цель проекта».';
+return R}
+/*END*/
+$('#im').onclick=()=>{$('#ov').hidden=false;$('#imm').textContent='';$('#imt').focus()};
+$('#imx').onclick=()=>{$('#ov').hidden=true};
+$('#imfb').onclick=()=>$('#imf').click();
+$('#imf').onchange=async e=>{const f=e.target.files[0];if(f)$('#imt').value=await f.text();e.target.value=''};
+$('#imgo').onclick=()=>{
+const r=parseTZ($('#imt').value);
+if(!r.ok){$('#imm').textContent=r.msg;return}
+const t=r.tpl&&Object.keys(TPL).find(k=>TPL[k].toLowerCase()===r.tpl.toLowerCase());
+S={tpl:t||(r.tpl?'other':S.tpl),v:r.v,l:r.l};
+seg();E();P();$('#ov').hidden=true;
+toast('Загружено разделов: '+r.n+(r.ex.length?'; дополнительных: '+r.ex.length:''))};
 seg();E();P();
 </script>
 </body>
